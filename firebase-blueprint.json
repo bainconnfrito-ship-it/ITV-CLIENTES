@@ -1,0 +1,46 @@
+{
+  "entities": {
+    "Customer": {
+      "title": "Customer",
+      "description": "Customer information for subscription management",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "usuario": { "type": "string" },
+        "senha": { "type": "string" },
+        "valor": { "type": "number" },
+        "dataExpiracao": { "type": "string", "format": "date-time" },
+        "servidor": { "type": "string" },
+        "url": { "type": "string" },
+        "numeroCelular": { "type": "string" },
+        "observacoes": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "to-pay", "deleted"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "usuario", "senha", "valor", "dataExpiracao", "status"]
+    },
+    "AppConfig": {
+      "title": "App Config",
+      "description": "Global application settings and admin lock state",
+      "type": "object",
+      "properties": {
+        "billingMessage": { "type": "string" },
+        "panel1": { "type": "string" },
+        "panel2": { "type": "string" },
+        "panel3": { "type": "string" },
+        "isAdminUnlocked": { "type": "boolean" }
+      }
+    }
+  },
+  "firestore": {
+    "/customers/{customerId}": {
+      "schema": "Customer",
+      "description": "Collection of managed customers"
+    },
+    "/settings/config": {
+      "schema": "AppConfig",
+      "description": "Global settings document"
+    }
+  }
+}

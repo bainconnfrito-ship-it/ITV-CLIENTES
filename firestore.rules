@@ -1,0 +1,77 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation for Customer
+    function isValidCustomer(data) {
+      return data.name is string && data.name.size() <= 100 &&
+             data.usuario is string && data.usuario.size() <= 100 &&
+             data.senha is string && data.senha.size() <= 100 &&
+             data.valor is number &&
+             data.dataExpiracao is string &&
+             data.status in ['active', 'to-pay', 'deleted'] &&
+             (data.servidor == null || (data.servidor is string && data.servidor.size() <= 100)) &&
+             (data.url == null || (data.url is string && data.url.size() <= 300)) &&
+             (data.numeroCelular == null || (data.numeroCelular is string && data.numeroCelular.size() <= 30)) &&
+             (data.observacoes == null || (data.observacoes is string && data.observacoes.size() <= 1000));
+    }
+
+    // Validation for AppConfig
+    function isValidAppConfig(data) {
+      return (data.billingMessage == null || (data.billingMessage is string && data.billingMessage.size() <= 1000)) &&
+             (data.panel1 == null || (data.panel1 is string && data.panel1.size() <= 200)) &&
+             (data.panel2 == null || (data.panel2 is string && data.panel2.size() <= 200)) &&
+             (data.panel3 == null || (data.panel3 is string && data.panel3.size() <= 200)) &&
+             (data.isAdminUnlocked == null || data.isAdminUnlocked is bool);
+    }
+
+    // Customers collection
+    match /customers/{customerId} {
+      allow list: if isSignedIn();
+      allow get: if isSignedIn() && isValidId(customerId);
+      
+      allow create: if isSignedIn() && isValidId(customerId) &&
+                      isValidCustomer(incoming()) &&
+                      incoming().createdAt == request.time;
+      
+      allow update: if isSignedIn() && isValidId(customerId) &&
+                      isValidCustomer(incoming()) &&
+                      incoming().updatedAt == request.time &&
+                      (
+                        // Full update for owners/admins (since it's a simple app, we allow full update if signed in)
+                        // In a real app we'd check if the user "owns" this customer list, but here it's shared.
+                        incoming().diff(existing()).affectedKeys().hasAny(['name', 'usuario', 'senha', 'valor', 'dataExpiracao', 'servidor', 'url', 'numeroCelular', 'observacoes', 'status', 'updatedAt'])
+                      );
+      
+      allow delete: if isSignedIn() && isValidId(customerId);
+    }
+
+    // Settings collection
+    match /settings/{settingId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(settingId) &&
+                               isValidAppConfig(incoming());
+    }
+  }
+}
